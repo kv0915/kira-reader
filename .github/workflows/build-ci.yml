@@ -16,17 +16,6 @@ on:
       - "v*-beta*"
 
 jobs:
-  build-ios:
-    name: Build and publish iOS Beta
-    uses: ./.github/workflows/build-ios.yml
-    permissions:
-      contents: write
-    with:
-      source_ref: ${{ github.sha }}
-      note: ${{ inputs.note || '' }}
-    secrets:
-      COPY_AUTH_KEY: ${{ secrets.COPY_AUTH_KEY }}
-
   build-android:
     name: Build Android CI APK (arm64-v8a)
     runs-on: ubuntu-latest
@@ -54,10 +43,10 @@ jobs:
         run: |
           set -euo pipefail
 
-          test -n "$ANDROID_KEYSTORE_BASE64"
-          test -n "$ANDROID_KEYSTORE_PASSWORD"
-          test -n "$ANDROID_KEY_ALIAS"
-          test -n "$ANDROID_KEY_PASSWORD"
+          if [ -z "$ANDROID_KEYSTORE_BASE64" ] || [ -z "$ANDROID_KEYSTORE_PASSWORD" ] || [ -z "$ANDROID_KEY_ALIAS" ] || [ -z "$ANDROID_KEY_PASSWORD" ]; then
+            echo "::warning::未配置 ANDROID_KEYSTORE_* Secrets，将使用 debug 签名构建（不同构建间可能无法直接覆盖安装）"
+            exit 0
+          fi
 
           echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/upload-keystore.jks
 
@@ -67,15 +56,6 @@ jobs:
           keyAlias=$ANDROID_KEY_ALIAS
           keyPassword=$ANDROID_KEY_PASSWORD
           EOF
-
-      - name: Validate Android signing key
-        shell: bash
-        env:
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: |
-          set -euo pipefail
 
           test -s android/upload-keystore.jks
           test -s android/key.properties
