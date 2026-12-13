@@ -179,15 +179,12 @@ extension DownloadManagerComicStorePart on DownloadManager {
       final info = LocalComicInfo.fromJson(decoded);
       final storedCover = info.coverPath;
       if (storedCover == null || storedCover.isEmpty) return info;
-      final resolved = DownloadedFilePath.resolve(
+      final cover = _resolveStoredOrFallbackFile(
         storedCover,
         rootPath: _rootDirectory!.path,
         directoryPath: _comicDirectory(pathWord).path,
-        relocateIOSContainer: AppPlatform.isIOS,
+        fallbackCoverDir: _comicDirectory(pathWord),
       );
-      final cover = resolved != null && File(resolved).existsSync()
-          ? resolved
-          : null;
       return LocalComicInfo(
         comic: info.comic.copyWith(cover: cover ?? ''),
         coverPath: cover,
@@ -210,6 +207,44 @@ extension DownloadManagerComicStorePart on DownloadManager {
       await dir.delete(recursive: true);
     }
     await dir.create(recursive: true);
+  }
+
+  String? _resolveStoredOrFallbackFile(
+    String stored, {
+    required String rootPath,
+    required String directoryPath,
+    Directory? fallbackCoverDir,
+  }) {
+    if (stored.isNotEmpty) {
+      final resolved = DownloadedFilePath.resolve(
+        stored,
+        rootPath: rootPath,
+        directoryPath: directoryPath,
+        relocateIOSContainer: AppPlatform.isIOS,
+      );
+      if (resolved != null && File(resolved).existsSync()) {
+        return resolved;
+      }
+      final base = _dirBasename(stored);
+      if (base.isNotEmpty && base != '.' && base != '..') {
+        final byName = DownloadManager._joinPath([directoryPath, base]);
+        if (File(byName).existsSync()) {
+          return byName;
+        }
+      }
+    }
+    if (fallbackCoverDir != null && fallbackCoverDir.existsSync()) {
+      for (final ext in const ['.jpg', '.jpeg', '.png', '.webp', '.avif']) {
+        final candidate = DownloadManager._joinPath([
+          fallbackCoverDir.path,
+          '${DownloadManager._coverFileName}$ext',
+        ]);
+        if (File(candidate).existsSync()) {
+          return candidate;
+        }
+      }
+    }
+    return null;
   }
 
   File get _manifestFile => File(
@@ -251,7 +286,8 @@ extension DownloadManagerComicStorePart on DownloadManager {
         if (chapterEntity is! Directory) continue;
         final dirUuid = _dirBasename(chapterEntity.path);
         if (dirUuid.isEmpty || dirUuid.startsWith('.')) continue;
-        if (_manifest[pathWord]?.containsKey(dirUuid) == true) continue;
+        final existingSummary = _manifest[pathWord]?[dirUuid];
+        if (existingSummary != null && !existingSummary.isPartial) continue;
 
         final chapterMetaFile = File(
           DownloadManager._joinPath([
@@ -270,20 +306,20 @@ extension DownloadManagerComicStorePart on DownloadManager {
               final chapterUuid = (uuid != null && uuid.isNotEmpty)
                   ? uuid
                   : dirUuid;
-              if (_manifest[pathWord]?.containsKey(chapterUuid) == true) {
+              final existingByUuid = _manifest[pathWord]?[chapterUuid];
+              if (existingByUuid != null && !existingByUuid.isPartial) {
                 continue;
               }
               final contents = jsonList(decoded, 'contents');
               final failed = <int>[];
               for (var i = 0; i < contents.length; i++) {
                 final stored = contents[i]?.toString() ?? '';
-                final resolved = DownloadedFilePath.resolve(
+                final resolved = _resolveStoredOrFallbackFile(
                   stored,
                   rootPath: root.path,
                   directoryPath: chapterEntity.path,
-                  relocateIOSContainer: AppPlatform.isIOS,
                 );
-                if (resolved == null || !await File(resolved).exists()) {
+                if (resolved == null) {
                   failed.add(i);
                 }
               }

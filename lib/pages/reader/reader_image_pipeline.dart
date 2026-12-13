@@ -444,7 +444,7 @@ extension _ReaderImagePipeline on _ReaderPageState {
                         : (estimatedPlaceholderH ?? 400)),
               // 与背景同色即视觉隐形；保留 ColoredBox 是为了让加载区域
               // 维持点击热区（透明时点击会穿透到列表手势）。
-              color: ReaderChrome.surfaceFor(_user.theme.einkMode),
+              color: ReaderChrome.surface,
             );
           }
           return child;
@@ -537,13 +537,13 @@ extension _ReaderImagePipeline on _ReaderPageState {
           height: estimatedPlaceholderH ?? 400,
           // 与背景同色即视觉隐形；保留 ColoredBox 是为了让加载区域
           // 维持点击热区（透明时点击会穿透到列表手势）。
-          color: ReaderChrome.surfaceFor(_user.theme.einkMode),
+          color: ReaderChrome.surface,
           child: Center(
             child: _user.theme.einkMode
                 ? Text(
                     AppLocalizations.of(context)!.loading,
                     style: const TextStyle(
-                      color: ReaderChrome.einkOnSurface,
+                      color: ReaderChrome.onSurface,
                       fontSize: 13,
                     ),
                   )

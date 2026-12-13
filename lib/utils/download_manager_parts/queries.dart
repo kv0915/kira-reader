@@ -272,11 +272,10 @@ extension DownloadManagerQueriesPart on DownloadManager {
 
       final paths = jsonList(decoded, 'contents').map((value) {
         final stored = value?.toString() ?? '';
-        return DownloadedFilePath.resolve(
+        return _resolveStoredOrFallbackFile(
               stored,
               rootPath: _rootDirectory!.path,
               directoryPath: _chapterDirectory(pathWord, chapterUuid).path,
-              relocateIOSContainer: AppPlatform.isIOS,
             ) ??
             '';
       }).toList();

@@ -655,14 +655,14 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final einkMode = _user.theme.einkMode;
-    final surfaceColor = ReaderChrome.surfaceFor(einkMode);
-    final onSurfaceColor = ReaderChrome.onSurfaceFor(einkMode);
-    final onSurfaceMutedColor = ReaderChrome.onSurfaceMutedFor(einkMode);
+    const surfaceColor = ReaderChrome.surface;
+    const onSurfaceColor = ReaderChrome.onSurface;
+    const onSurfaceMutedColor = ReaderChrome.onSurfaceMuted;
 
     final content = AnnotatedRegion<SystemUiOverlayStyle>(
       value: _showToolbar
-          ? ReaderChrome.systemUiToolbarFor(einkMode)
-          : ReaderChrome.systemUiImmersiveFor(einkMode),
+          ? ReaderChrome.systemUiToolbar
+          : ReaderChrome.systemUiImmersive,
       child: Scaffold(
         backgroundColor: surfaceColor,
         body: Stack(
@@ -708,14 +708,7 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
                       FilledButton.tonal(
                         style: FilledButton.styleFrom(
                           foregroundColor: onSurfaceColor,
-                          backgroundColor: einkMode
-                              ? ReaderChrome.einkSurface
-                              : ReaderChrome.actionPrimaryFill,
-                          side: einkMode
-                              ? const BorderSide(
-                                  color: ReaderChrome.einkOnSurface,
-                                )
-                              : null,
+                          backgroundColor: ReaderChrome.actionPrimaryFill,
                         ),
                         onPressed: () => _loadChapter(),
                         child: Text(AppLocalizations.of(context)!.retryButton),
@@ -752,7 +745,7 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
               showToolbar: _showToolbar && !_editingTapRegions,
               chapterName: _detail?.name ?? widget.chapterName,
               slideOffset: _hiddenToolbarSlideOffset,
-              einkMode: einkMode,
+              einkMode: false,
               onBack: () => Navigator.pop(context),
               isBookmarked: _bookmarks.isBookmarked(_currentUuid, _currentPage),
               onToggleBookmark: _detail == null ? null : _toggleBookmark,
@@ -776,7 +769,7 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
                 showAutoScrollButton:
                     !_isPageMode && _user.readerAutoScrollEnabled,
                 slideOffset: _hiddenToolbarSlideOffset,
-                einkMode: einkMode,
+                einkMode: false,
                 colorScheme: cs,
                 onPageChanged: (page) {
                   if (_isPageMode) {

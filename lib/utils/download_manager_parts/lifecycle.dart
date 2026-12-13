@@ -102,7 +102,10 @@ extension DownloadManagerLifecyclePart on DownloadManager {
       }
     }
 
-    if (_manifest.isEmpty) {
+    final hasPartial = _manifest.values.any(
+      (chapters) => chapters.values.any((c) => c.isPartial),
+    );
+    if (_manifest.isEmpty || hasPartial) {
       await rebuildManifestFromDirectory();
     }
 
