@@ -1,7 +1,7 @@
 name: Build & Release (Android APK)
 
 # 推送正式版 v* tag 触发，也支持手动 dispatch：
-# 仅构建 Android APK（armeabi-v7a / arm64-v8a / x86_64）并发布到 GitHub Release。
+# 仅构建 Android arm64-v8a APK 并直接上传到 GitHub Release。
 on:
   push:
     tags:
@@ -23,8 +23,10 @@ concurrency:
 
 jobs:
   build-android:
-    name: Build APK (${{ matrix.abi }})
+    name: Build & Release APK (${{ matrix.abi }})
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     strategy:
       fail-fast: false
       matrix:
@@ -133,86 +135,23 @@ jobs:
           path: build/app/outputs/flutter-apk/kira-*.apk
           if-no-files-found: error
 
-  publish-android:
-    name: Publish Android to Release
-    needs: [build-android]
-    runs-on: ubuntu-latest
-    concurrency:
-      group: release-assets-${{ github.event.inputs.tag_name || github.ref_name }}
-      cancel-in-progress: false
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          ref: refs/tags/${{ env.RELEASE_TAG }}
-          persist-credentials: false
-          sparse-checkout: |
-            docs/CHANGELOG.md
-            pubspec.yaml
-          sparse-checkout-cone-mode: false
-
-      # 发布协议跟随工作流版本；旧标签不必包含新版清单脚本。
-      - name: Checkout workflow release manifest tools
-        uses: actions/checkout@v6
-        with:
-          ref: ${{ github.workflow_sha }}
-          path: .release-manifest-tools
-          persist-credentials: false
-          sparse-checkout: |
-            scripts/generate_release_manifest.py
-            test/scripts/generate_release_manifest_test.py
-          sparse-checkout-cone-mode: false
-
-      - name: Test release manifest generator
-        run: python3 -I -m unittest discover -s .release-manifest-tools/test/scripts -p 'generate_release_manifest_test.py'
-
-      - name: Download Android APKs
-        uses: actions/download-artifact@v7
-        with:
-          pattern: apk-*
-          path: artifacts/
-          merge-multiple: true
-
-      - name: Publish Android APKs and update release.json
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          python3 -I .release-manifest-tools/scripts/generate_release_manifest.py publish \
-            --platform android \
-            --repo "$GITHUB_REPOSITORY" \
-            --tag "$RELEASE_TAG" \
-            --pubspec pubspec.yaml \
-            --artifacts artifacts/ \
-            --notes docs/CHANGELOG.md
-
-  sync-ci-release:
-    name: Sync release APK to CI
-    needs: publish-android
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          ref: refs/tags/${{ env.RELEASE_TAG }}
-          sparse-checkout: |
-            docs/CHANGELOG.md
-            scripts/sync_release_to_ci.sh
-          sparse-checkout-cone-mode: false
-
-      - name: Download published arm64 APK
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          mkdir artifacts/
-          gh release download "$RELEASE_TAG" \
-            --repo="$GITHUB_REPOSITORY" \
-            --pattern 'kira-*-arm64-v8a.apk' \
-            --dir artifacts/
-
-      - name: Sync APK and release notes to CI pre-release
+      - name: Upload APK to GitHub Release
         shell: bash
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: GITHUB_SHA="$(git rev-parse HEAD)" bash scripts/sync_release_to_ci.sh artifacts/ docs/CHANGELOG.md
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          apks=(build/app/outputs/flutter-apk/kira-*.apk)
+          if [ "${#apks[@]}" -eq 0 ]; then
+            echo "::error::未找到编译好的 APK 文件"
+            exit 1
+          fi
+          if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" "${apks[@]}" --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$RELEASE_TAG" "${apks[@]}" \
+              --repo "$GITHUB_REPOSITORY" \
+              --title "$RELEASE_TAG" \
+              --generate-notes
+          fi
