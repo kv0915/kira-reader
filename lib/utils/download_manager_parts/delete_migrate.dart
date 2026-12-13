@@ -100,6 +100,9 @@ extension DownloadManagerDeleteMigratePart on DownloadManager {
     }
     await _persistSaveDirectory(newCustom);
     _rootDirectory = newRoot;
+    if (_manifest.isEmpty) {
+      await rebuildManifestFromDirectory();
+    }
     _notifyListeners();
     // 最后清理旧根的 manifest（尽力而为）：此时新设置已生效，中途崩溃
     // 最坏情况是旧根残留一个不再被读取的 manifest.json。
@@ -167,13 +170,46 @@ extension DownloadManagerDeleteMigratePart on DownloadManager {
       );
     }
 
-    // manifest 只含相对标识（pathWord/uuid），整体写入新根即可。
-    await File(
+    // 若目标目录已存在旧版 manifest.json（如与原版共用公共目录），先合并保留，
+    // 避免新应用初始空清单把原有索引覆盖清空。
+    final targetManifestFile = File(
       DownloadManager._joinPath([
         newRoot.path,
         DownloadManager._manifestFileName,
       ]),
-    ).writeAsString(jsonEncode(_manifestPayload()));
+    );
+    if (await targetManifestFile.exists()) {
+      try {
+        final raw = await targetManifestFile.readAsString();
+        final decoded = jsonDecode(raw);
+        if (decoded is Map && decoded['comics'] is Map) {
+          final comics = Map<String, dynamic>.from(decoded['comics'] as Map);
+          for (final comicEntry in comics.entries) {
+            final chaptersRaw = comicEntry.value;
+            if (chaptersRaw is! Map) continue;
+            final targetChapters = _manifest.putIfAbsent(
+              comicEntry.key,
+              () => {},
+            );
+            for (final chapterEntry in chaptersRaw.entries) {
+              final summaryRaw = chapterEntry.value;
+              if (summaryRaw is! Map) continue;
+              targetChapters.putIfAbsent(
+                chapterEntry.key.toString(),
+                () => DownloadedChapterSummary.fromJson(
+                  Map<String, dynamic>.from(summaryRaw),
+                ),
+              );
+            }
+          }
+        }
+      } catch (e, st) {
+        unawaited(AppLogger.instance.recordWarning(e, stackTrace: st));
+      }
+    }
+
+    // manifest 只含相对标识（pathWord/uuid），整体写入新根即可。
+    await targetManifestFile.writeAsString(jsonEncode(_manifestPayload()));
   }
 
   Future<void> _rollbackMigration(

@@ -219,6 +219,126 @@ extension DownloadManagerComicStorePart on DownloadManager {
     ]),
   );
 
+  static String _dirBasename(String dirPath) {
+    final normalized = dirPath.replaceAll('\\', '/');
+    final idx = normalized.lastIndexOf('/');
+    return idx >= 0 ? normalized.substring(idx + 1) : normalized;
+  }
+
+  static bool _isImageFileName(String name) {
+    final lower = name.toLowerCase();
+    return lower.endsWith('.jpg') ||
+        lower.endsWith('.jpeg') ||
+        lower.endsWith('.png') ||
+        lower.endsWith('.webp') ||
+        lower.endsWith('.gif') ||
+        lower.endsWith('.avif');
+  }
+
+  /// 扫描当前下载根目录，根据本地 `comic.json` / `chapter.json` 与图片文件
+  /// 重建缺失的 `manifest.json` 索引。返回新发现并补录的章节数。
+  Future<int> rebuildManifestFromDirectory() async {
+    final root = _rootDirectory;
+    if (root == null || !await root.exists()) return 0;
+
+    var recovered = 0;
+    await for (final comicEntity in root.list(followLinks: false)) {
+      if (comicEntity is! Directory) continue;
+      final pathWord = _dirBasename(comicEntity.path);
+      if (pathWord.isEmpty || pathWord.startsWith('.')) continue;
+
+      await for (final chapterEntity in comicEntity.list(followLinks: false)) {
+        if (chapterEntity is! Directory) continue;
+        final dirUuid = _dirBasename(chapterEntity.path);
+        if (dirUuid.isEmpty || dirUuid.startsWith('.')) continue;
+        if (_manifest[pathWord]?.containsKey(dirUuid) == true) continue;
+
+        final chapterMetaFile = File(
+          DownloadManager._joinPath([
+            chapterEntity.path,
+            DownloadManager._chapterMetaFileName,
+          ]),
+        );
+
+        DownloadedChapterSummary? summary;
+        if (await chapterMetaFile.exists()) {
+          try {
+            final raw = await chapterMetaFile.readAsString();
+            final decoded = jsonMap({'value': jsonDecode(raw)}, 'value');
+            if (decoded != null) {
+              final uuid = decoded['uuid']?.toString().trim();
+              final chapterUuid = (uuid != null && uuid.isNotEmpty)
+                  ? uuid
+                  : dirUuid;
+              if (_manifest[pathWord]?.containsKey(chapterUuid) == true) {
+                continue;
+              }
+              final contents = jsonList(decoded, 'contents');
+              final failed = <int>[];
+              for (var i = 0; i < contents.length; i++) {
+                final stored = contents[i]?.toString() ?? '';
+                final resolved = DownloadedFilePath.resolve(
+                  stored,
+                  rootPath: root.path,
+                  directoryPath: chapterEntity.path,
+                  relocateIOSContainer: AppPlatform.isIOS,
+                );
+                if (resolved == null || !await File(resolved).exists()) {
+                  failed.add(i);
+                }
+              }
+              final savedAt = (await chapterMetaFile.stat()).modified;
+              summary = DownloadedChapterSummary(
+                chapterUuid: chapterUuid,
+                chapterName: decoded['name']?.toString() ?? chapterUuid,
+                chapterIndex: decoded['index'] is int
+                    ? decoded['index'] as int
+                    : int.tryParse(decoded['index']?.toString() ?? '') ?? 0,
+                chapterOrder: decoded['ordered'] is int
+                    ? decoded['ordered'] as int
+                    : int.tryParse(decoded['ordered']?.toString() ?? '') ?? 0,
+                pageCount: contents.length,
+                savedAt: savedAt,
+                failedIndices: failed,
+              );
+            }
+          } catch (e, st) {
+            unawaited(AppLogger.instance.recordWarning(e, stackTrace: st));
+          }
+        }
+
+        if (summary == null) {
+          var imageCount = 0;
+          await for (final f in chapterEntity.list(followLinks: false)) {
+            if (f is File && _isImageFileName(_dirBasename(f.path))) {
+              imageCount++;
+            }
+          }
+          if (imageCount > 0) {
+            summary = DownloadedChapterSummary(
+              chapterUuid: dirUuid,
+              chapterName: dirUuid,
+              pageCount: imageCount,
+              savedAt: (await chapterEntity.stat()).modified,
+            );
+          }
+        }
+
+        if (summary != null) {
+          _manifest.putIfAbsent(pathWord, () => {})[summary.chapterUuid] =
+              summary;
+          recovered++;
+        }
+      }
+    }
+
+    if (recovered > 0) {
+      await _persistManifest();
+      _notifyListeners();
+    }
+    return recovered;
+  }
+
   Directory _comicDirectory(String pathWord) {
     return Directory(
       DownloadManager._joinPath([

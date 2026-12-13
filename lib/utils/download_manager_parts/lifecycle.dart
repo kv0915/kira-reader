@@ -102,6 +102,10 @@ extension DownloadManagerLifecyclePart on DownloadManager {
       }
     }
 
+    if (_manifest.isEmpty) {
+      await rebuildManifestFromDirectory();
+    }
+
     await _restoreQueueState(prefs);
   }
 }
