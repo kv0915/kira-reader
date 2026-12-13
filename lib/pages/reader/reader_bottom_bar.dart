@@ -13,6 +13,7 @@ class _ReaderBottomBar extends StatelessWidget {
   final bool autoScrollActive;
   final bool showAutoScrollButton;
   final double slideOffset;
+  final bool einkMode;
   final ColorScheme colorScheme;
   final ValueChanged<int> onPageChanged;
   final VoidCallback onDragStart;
@@ -36,6 +37,7 @@ class _ReaderBottomBar extends StatelessWidget {
     required this.autoScrollActive,
     required this.showAutoScrollButton,
     required this.slideOffset,
+    this.einkMode = false,
     required this.colorScheme,
     required this.onPageChanged,
     required this.onDragStart,
@@ -65,7 +67,17 @@ class _ReaderBottomBar extends StatelessWidget {
           curve: adaptiveCurve(context, Curves.easeOutCubic),
           offset: Offset(0, showToolbar ? 0 : slideOffset),
           child: Container(
-            color: ReaderChrome.surface,
+            decoration: BoxDecoration(
+              color: ReaderChrome.surfaceFor(einkMode),
+              border: einkMode
+                  ? const Border(
+                      top: BorderSide(
+                        color: ReaderChrome.einkOnSurface,
+                        width: 1,
+                      ),
+                    )
+                  : null,
+            ),
             child: SafeArea(
               top: false,
               child: Padding(
@@ -78,8 +90,8 @@ class _ReaderBottomBar extends StatelessWidget {
                       children: [
                         Text(
                           '$currentPage',
-                          style: const TextStyle(
-                            color: ReaderChrome.onSurfaceMuted,
+                          style: TextStyle(
+                            color: ReaderChrome.onSurfaceMutedFor(einkMode),
                             fontSize: 12,
                           ),
                         ),
@@ -93,14 +105,23 @@ class _ReaderBottomBar extends StatelessWidget {
                               tickMarkShape: const RoundSliderTickMarkShape(
                                 tickMarkRadius: 2.5,
                               ),
-                              activeTrackColor: colorScheme.primary,
-                              inactiveTrackColor: ReaderChrome.trackInactive,
-                              activeTickMarkColor: colorScheme.primary,
-                              inactiveTickMarkColor: ReaderChrome.trackInactive,
-                              thumbColor: colorScheme.primary,
-                              overlayColor: colorScheme.primary.withValues(
-                                alpha: 0.2,
-                              ),
+                              activeTrackColor: einkMode
+                                  ? ReaderChrome.einkOnSurface
+                                  : colorScheme.primary,
+                              inactiveTrackColor:
+                                  ReaderChrome.trackInactiveFor(einkMode),
+                              activeTickMarkColor: einkMode
+                                  ? ReaderChrome.einkOnSurface
+                                  : colorScheme.primary,
+                              inactiveTickMarkColor:
+                                  ReaderChrome.trackInactiveFor(einkMode),
+                              thumbColor: einkMode
+                                  ? ReaderChrome.einkOnSurface
+                                  : colorScheme.primary,
+                              overlayColor: (einkMode
+                                      ? ReaderChrome.einkOnSurface
+                                      : colorScheme.primary)
+                                  .withValues(alpha: 0.2),
                             ),
                             child: Slider(
                               value: currentPage.toDouble(),
@@ -115,8 +136,8 @@ class _ReaderBottomBar extends StatelessWidget {
                         ),
                         Text(
                           '$totalPage',
-                          style: const TextStyle(
-                            color: ReaderChrome.onSurfaceMuted,
+                          style: TextStyle(
+                            color: ReaderChrome.onSurfaceMutedFor(einkMode),
                             fontSize: 12,
                           ),
                         ),
@@ -130,16 +151,18 @@ class _ReaderBottomBar extends StatelessWidget {
                           icon: Icon(
                             Icons.skip_previous,
                             color: hasPrev
-                                ? ReaderChrome.onSurface
-                                : ReaderChrome.onSurfaceFaint,
+                                ? ReaderChrome.onSurfaceFor(einkMode)
+                                : (einkMode
+                                      ? const Color(0x61000000)
+                                      : ReaderChrome.onSurfaceFaint),
                           ),
                           onPressed: onPrevChapter,
                           tooltip: l10n.readerPreviousChapter,
                         ),
                         IconButton(
-                          icon: const Icon(
+                          icon: Icon(
                             Icons.list,
-                            color: ReaderChrome.onSurface,
+                            color: ReaderChrome.onSurfaceFor(einkMode),
                           ),
                           onPressed: onCatalog,
                           tooltip: l10n.chapterCommentsCatalog,
@@ -156,36 +179,38 @@ class _ReaderBottomBar extends StatelessWidget {
                                   ? Icons.pause_circle_filled
                                   : Icons.play_circle_outline,
                               color: autoScrollEnabled
-                                  ? (autoScrollActive
-                                        ? colorScheme.primary
-                                        : colorScheme.primary.withValues(
-                                            alpha: 0.4,
-                                          ))
-                                  : ReaderChrome.onSurface,
+                                  ? (einkMode
+                                        ? ReaderChrome.einkOnSurface
+                                        : (autoScrollActive
+                                              ? colorScheme.primary
+                                              : colorScheme.primary.withValues(
+                                                  alpha: 0.4,
+                                                )))
+                                  : ReaderChrome.onSurfaceFor(einkMode),
                             ),
                             onPressed: onToggleAutoScroll,
                           ),
                         IconButton(
                           icon: Badge(
                             isLabelVisible: commentCount > 0,
-                            backgroundColor: ReaderChrome.onSurface,
-                            textColor: ReaderChrome.surface,
+                            backgroundColor: ReaderChrome.onSurfaceFor(einkMode),
+                            textColor: ReaderChrome.surfaceFor(einkMode),
                             label: Text(
                               '$commentCount',
                               style: const TextStyle(fontSize: 12),
                             ),
-                            child: const Icon(
+                            child: Icon(
                               Icons.forum_outlined,
-                              color: ReaderChrome.onSurface,
+                              color: ReaderChrome.onSurfaceFor(einkMode),
                             ),
                           ),
                           onPressed: onComments,
                           tooltip: l10n.chapterCommentsTitle,
                         ),
                         IconButton(
-                          icon: const Icon(
+                          icon: Icon(
                             Icons.settings,
-                            color: ReaderChrome.onSurface,
+                            color: ReaderChrome.onSurfaceFor(einkMode),
                           ),
                           onPressed: onSettings,
                           tooltip: l10n.readerSettingsTitle,
@@ -194,8 +219,10 @@ class _ReaderBottomBar extends StatelessWidget {
                           icon: Icon(
                             Icons.skip_next,
                             color: hasNext
-                                ? ReaderChrome.onSurface
-                                : ReaderChrome.onSurfaceFaint,
+                                ? ReaderChrome.onSurfaceFor(einkMode)
+                                : (einkMode
+                                      ? const Color(0x61000000)
+                                      : ReaderChrome.onSurfaceFaint),
                           ),
                           onPressed: onNextChapter,
                           tooltip: l10n.chapterCommentsNext,

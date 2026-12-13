@@ -295,6 +295,7 @@ extension _ReaderImagePipeline on _ReaderPageState {
     bool enablePinchZoom = true,
     bool enableLongPressZoom = true,
     double? verticalImageWidth,
+    SplitHalf splitHalf = SplitHalf.full,
   }) {
     final key = retryKey ?? localIndex;
     Widget image = _buildImage(
@@ -302,19 +303,25 @@ extension _ReaderImagePipeline on _ReaderPageState {
       localIndex,
       retryKey: key,
       verticalImageWidth: verticalImageWidth,
+      splitHalf: splitHalf,
     );
     if (_isPageMode && enablePinchZoom) {
       // 双击进查看器的手势在缩放层外，不受缩放影响。
       image = _buildPageZoomSurface(
-        identity: (chapter.uuid, localIndex),
+        identity: (chapter.uuid, localIndex, splitHalf),
         active: zoomActive,
-        contentBounds: (size) =>
-            _desktopSinglePageBounds(size, chapter.contents[localIndex]),
+        contentBounds: (size) => _desktopSinglePageBounds(
+          size,
+          chapter.contents[localIndex],
+          splitHalf: splitHalf,
+        ),
         child: image,
       );
     }
     final imageGesture = _ReaderImageGesture(
-      key: ValueKey('reader-image-${chapter.uuid}-$localIndex'),
+      key: ValueKey(
+        'reader-image-${chapter.uuid}-$localIndex-${splitHalf.name}',
+      ),
       onSingleTap: _isPageMode
           ? _handlePageModeTapAt
           : _handleReadingSurfaceTap,
@@ -332,28 +339,51 @@ extension _ReaderImagePipeline on _ReaderPageState {
     );
   }
 
+  Widget _wrapSplitHalf(Widget child, SplitHalf splitHalf) {
+    if (splitHalf == SplitHalf.full) return child;
+    return SizedBox.expand(
+      child: FittedBox(
+        fit: BoxFit.contain,
+        child: ClipRect(
+          child: Align(
+            alignment: splitHalf == SplitHalf.left
+                ? Alignment.centerLeft
+                : Alignment.centerRight,
+            widthFactor: 0.5,
+            child: child,
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildImage(
     ChapterDetail chapter,
     int localIndex, {
     required int retryKey,
     double? verticalImageWidth,
+    SplitHalf splitHalf = SplitHalf.full,
   }) {
     final cs = Theme.of(context).colorScheme;
     final key = retryKey;
     final imageSource = chapter.contents[localIndex];
     final useFullViewport = _isPageMode || _isHorizontalScrollMode;
+    final isSplit = splitHalf != SplitHalf.full;
     final imageFit = _isHorizontalScrollMode
         ? BoxFit.fitHeight
         : (useFullViewport ? BoxFit.contain : BoxFit.fitWidth);
     final screenSize = MediaQuery.sizeOf(context);
     final VoidCallback? onSizeResolved = _isDoublePageMode
         ? _scheduleSpreadSizeRebuild
+        : _isSplitWidePageMode
+        ? _scheduleSplitPageRebuild
         : _isPageMode && AppPlatform.supportsDesktopReaderInput
         ? _scheduleDesktopPageBoundsRebuild
         : null;
-    final memCacheWidth = _isHorizontalScrollMode
+    final baseMemCacheWidth = _isHorizontalScrollMode
         ? (screenSize.height * MediaQuery.devicePixelRatioOf(context)).round()
         : (screenSize.width * MediaQuery.devicePixelRatioOf(context)).round();
+    final memCacheWidth = isSplit ? baseMemCacheWidth * 2 : baseMemCacheWidth;
 
     // 竖向滚动模式下，占位符使用预估高度以防页面跳动；翻页模式占满
     // viewport 不需要估算。横向滚动模式高度虽由外层 SizedBox 约束，
@@ -375,9 +405,11 @@ extension _ReaderImagePipeline on _ReaderPageState {
       _clearImageRetryState(key);
       image = Image.file(
         File(imageSource),
-        fit: imageFit,
-        width: _isHorizontalScrollMode ? null : double.infinity,
-        height: useFullViewport ? double.infinity : null,
+        fit: isSplit ? null : imageFit,
+        width: isSplit
+            ? null
+            : (_isHorizontalScrollMode ? null : double.infinity),
+        height: isSplit ? null : (useFullViewport ? double.infinity : null),
         // 与网络图一致：按屏幕尺寸限制解码，避免原图像素常驻内存。
         cacheWidth: _isHorizontalScrollMode ? null : memCacheWidth,
         cacheHeight: _isHorizontalScrollMode ? memCacheWidth : null,
@@ -400,22 +432,28 @@ extension _ReaderImagePipeline on _ReaderPageState {
           // 与网络图占位同理，首帧前用预估尺寸占位。
           if (frame == null) {
             return Container(
-              width: _isHorizontalScrollMode
-                  ? estimatedPlaceholderW
-                  : double.infinity,
-              height: useFullViewport
-                  ? double.infinity
-                  : (estimatedPlaceholderH ?? 400),
+              width: isSplit
+                  ? screenSize.width * 2
+                  : (_isHorizontalScrollMode
+                        ? estimatedPlaceholderW
+                        : double.infinity),
+              height: isSplit
+                  ? screenSize.height
+                  : (useFullViewport
+                        ? double.infinity
+                        : (estimatedPlaceholderH ?? 400)),
               // 与背景同色即视觉隐形；保留 ColoredBox 是为了让加载区域
               // 维持点击热区（透明时点击会穿透到列表手势）。
-              color: ReaderChrome.surface,
+              color: ReaderChrome.surfaceFor(_user.theme.einkMode),
             );
           }
           return child;
         },
         errorBuilder: (_, _, _) => Container(
-          width: estimatedPlaceholderW,
-          height: estimatedPlaceholderH ?? 400,
+          width: isSplit ? screenSize.width * 2 : estimatedPlaceholderW,
+          height: isSplit
+              ? screenSize.height
+              : (estimatedPlaceholderH ?? 400),
           color: cs.surfaceContainerHighest.withValues(alpha: 0.3),
           child: Center(
             child: Column(
@@ -440,6 +478,7 @@ extension _ReaderImagePipeline on _ReaderPageState {
           ),
         ),
       );
+      image = _wrapSplitHalf(image, splitHalf);
     } else {
       image = CachedNetworkImage(
         key: ValueKey(
@@ -455,8 +494,12 @@ extension _ReaderImagePipeline on _ReaderPageState {
         // 估算偏大时已读侧留缝、淡出结束尺寸骤变引发跳动。过渡缩短到
         // 250ms 减少灰罩停留，并配合过渡撑块让真图贴住已读侧边缘，
         // 尺寸纠正只落在未读侧（见 _imageRevealAlignment）。
-        fadeInDuration: _ReaderPageState._imageTransitionDuration,
-        fadeOutDuration: _ReaderPageState._imageTransitionDuration,
+        fadeInDuration: _user.theme.einkMode
+            ? Duration.zero
+            : _ReaderPageState._imageTransitionDuration,
+        fadeOutDuration: _user.theme.einkMode
+            ? Duration.zero
+            : _ReaderPageState._imageTransitionDuration,
         imageBuilder: (_, imageProvider) {
           _clearImageRetryState(key);
           // 图片加载成功后，异步解析其原始尺寸并缓存。
@@ -469,12 +512,14 @@ extension _ReaderImagePipeline on _ReaderPageState {
               onResolved: onSizeResolved,
             );
           }
-          final loadedImage = Image(
-            image: imageProvider,
-            fit: imageFit,
-            width: _isHorizontalScrollMode ? null : double.infinity,
-            height: useFullViewport ? double.infinity : null,
-          );
+          final loadedImage = isSplit
+              ? _wrapSplitHalf(Image(image: imageProvider), splitHalf)
+              : Image(
+                  image: imageProvider,
+                  fit: imageFit,
+                  width: _isHorizontalScrollMode ? null : double.infinity,
+                  height: useFullViewport ? double.infinity : null,
+                );
           // 翻页模式图片占满视口、尺寸恒定，无需过渡撑块。
           if (estimatedPlaceholderW == null && estimatedPlaceholderH == null) {
             return loadedImage;
@@ -492,8 +537,18 @@ extension _ReaderImagePipeline on _ReaderPageState {
           height: estimatedPlaceholderH ?? 400,
           // 与背景同色即视觉隐形；保留 ColoredBox 是为了让加载区域
           // 维持点击热区（透明时点击会穿透到列表手势）。
-          color: ReaderChrome.surface,
-          child: const Center(child: ExpressiveLoadingIndicator()),
+          color: ReaderChrome.surfaceFor(_user.theme.einkMode),
+          child: Center(
+            child: _user.theme.einkMode
+                ? Text(
+                    AppLocalizations.of(context)!.loading,
+                    style: const TextStyle(
+                      color: ReaderChrome.einkOnSurface,
+                      fontSize: 13,
+                    ),
+                  )
+                : const ExpressiveLoadingIndicator(),
+          ),
         ),
         errorWidget: (_, _, error) {
           final attempts = _imageRetryCounts[key] ?? 0;
@@ -555,8 +610,15 @@ extension _ReaderImagePipeline on _ReaderPageState {
         },
       );
     }
+    // 墨水屏高对比度滤镜（灰度 + 对比度拉伸，减少网点发灰）
+    if (_user.theme.einkMode && _user.theme.einkHighContrast) {
+      image = ColorFiltered(
+        colorFilter: ReaderChrome.einkHighContrastFilter,
+        child: image,
+      );
+    }
     // 深色模式亮度遮罩
-    if (_isDarkMode && _user.readerDimming > 0) {
+    if (!_user.theme.einkMode && _isDarkMode && _user.readerDimming > 0) {
       image = Stack(
         children: [
           image,

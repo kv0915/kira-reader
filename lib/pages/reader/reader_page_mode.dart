@@ -6,7 +6,17 @@ extension _ReaderPageMode on _ReaderPageState {
     if (detail == null) return;
     // 双页模式按整屏跨页翻动：一次退一组两页。
     if (_isDoublePageMode) return _prevSpread();
-    if (_currentPage > 1) {
+    if (_isSplitWidePageMode) {
+      final layout = _splitPageLayout();
+      final currentVirtual = layout.virtualIndexOf(
+        _chainIndex,
+        _currentPage - 1,
+        preferredHalf: _currentSplitHalf,
+      );
+      if (currentVirtual > 0) {
+        return _jumpPageControllerTo(currentVirtual - 1);
+      }
+    } else if (_currentPage > 1) {
       return _jumpPageControllerTo(
         _chainChapterStart(_chainIndex) + _currentPage - 2,
       );
@@ -15,7 +25,15 @@ extension _ReaderPageMode on _ReaderPageState {
       final prevChapter = _chain[_chainIndex - 1];
       final target = _chainChapterStart(_chainIndex) - 1;
       _syncActiveChapterFromGlobal(_chainIndex - 1);
-      _setState(() => _currentPage = prevChapter.contents.length);
+      _setState(() {
+        _currentPage = prevChapter.contents.length;
+        _currentSplitHalf = _isSplitWidePageMode
+            ? _splitPageLayout().lastHalfFor(
+                _chainIndex,
+                prevChapter.contents.length - 1,
+              )
+            : SplitHalf.full;
+      });
       final turn = _jumpPageControllerTo(target);
       _saveReadingHistory();
       return turn;
@@ -45,7 +63,12 @@ extension _ReaderPageMode on _ReaderPageState {
     }
     final prevChapter = _chain.first;
     _syncActiveChapterFromGlobal(0);
-    _setState(() => _currentPage = prevChapter.contents.length);
+    _setState(() {
+      _currentPage = prevChapter.contents.length;
+      _currentSplitHalf = _isSplitWidePageMode
+          ? _splitPageLayout().lastHalfFor(0, prevChapter.contents.length - 1)
+          : SplitHalf.full;
+    });
     _saveReadingHistory();
     return _jumpPageControllerAfterLayout();
   }
@@ -63,13 +86,14 @@ extension _ReaderPageMode on _ReaderPageState {
       return;
     }
     return _jumpPageControllerTo(
-      _pageControllerIndexFor(_chainIndex, page - 1),
+      _pageControllerIndexFor(_chainIndex, page - 1, half: _currentSplitHalf),
     );
   }
 
   Future<void> _jumpPageControllerTo(int globalIndex) async {
     if (!_isPageMode || !_pageController.hasClients) return;
     if (_user.readerInstantPageTurn ||
+        _user.theme.einkMode ||
         (AppPlatform.supportsDesktopReaderInput &&
             prefersReducedMotion(context))) {
       _pageController.jumpToPage(globalIndex);
@@ -86,23 +110,44 @@ extension _ReaderPageMode on _ReaderPageState {
     final detail = _detail;
     if (detail == null) return;
     if (_isDoublePageMode) return _nextSpread();
-    final imageCount = detail.contents.length;
-    if (_currentPage < imageCount) {
-      return _jumpPageControllerTo(
-        _chainChapterStart(_chainIndex) + _currentPage,
+    if (_isSplitWidePageMode) {
+      final layout = _splitPageLayout();
+      final currentVirtual = layout.virtualIndexOf(
+        _chainIndex,
+        _currentPage - 1,
+        preferredHalf: _currentSplitHalf,
       );
-    }
-    if (_chainIndex < _chain.length - 1) {
-      final target = _chainChapterStart(_chainIndex + 1);
-      _syncActiveChapterFromGlobal(_chainIndex + 1);
-      _setState(() => _currentPage = 1);
-      final turn = _jumpPageControllerTo(target);
-      _saveReadingHistory();
-      return turn;
+      if (currentVirtual + 1 < layout.virtualCount) {
+        return _jumpPageControllerTo(currentVirtual + 1);
+      }
+      if (_chain.last.next == null) {
+        return _jumpPageControllerTo(layout.virtualCount);
+      }
+    } else {
+      final imageCount = detail.contents.length;
+      if (_currentPage < imageCount) {
+        return _jumpPageControllerTo(
+          _chainChapterStart(_chainIndex) + _currentPage,
+        );
+      }
+      if (_chainIndex < _chain.length - 1) {
+        final target = _chainChapterStart(_chainIndex + 1);
+        _syncActiveChapterFromGlobal(_chainIndex + 1);
+        _setState(() {
+          _currentPage = 1;
+          _currentSplitHalf = SplitHalf.full;
+        });
+        final turn = _jumpPageControllerTo(target);
+        _saveReadingHistory();
+        return turn;
+      }
+      if (_chain.last.next == null) {
+        // 最后一话：末尾空白页统一触发返回目录。
+        return _jumpPageControllerTo(_chainImageCount);
+      }
     }
     final nextUuid = _chain.last.next;
     if (nextUuid == null) {
-      // 最后一话：末尾空白页统一触发返回目录。
       return _jumpPageControllerTo(_chainImageCount);
     }
     if (_loadingNextChainChapter) {
@@ -124,7 +169,10 @@ extension _ReaderPageMode on _ReaderPageState {
     final nextIndex = _chain.indexWhere((chapter) => chapter.uuid == nextUuid);
     if (nextIndex < 0) return;
     _syncActiveChapterFromGlobal(nextIndex);
-    _setState(() => _currentPage = 1);
+    _setState(() {
+      _currentPage = 1;
+      _currentSplitHalf = SplitHalf.full;
+    });
     _saveReadingHistory();
     return _jumpPageControllerAfterLayout();
   }
@@ -178,7 +226,9 @@ extension _ReaderPageMode on _ReaderPageState {
   }
 
   Widget _wrapPageModeGestures(Widget pageView) {
-    final instantDrag = _user.readerInstantPageTurn && !_pageImageZoomed;
+    final instantDrag =
+        (_user.readerInstantPageTurn || _user.theme.einkMode) &&
+        !_pageImageZoomed;
     final horizontal = instantDrag && !_isVerticalPageMode;
     final vertical = instantDrag && _isVerticalPageMode;
     return Listener(
@@ -201,14 +251,25 @@ extension _ReaderPageMode on _ReaderPageState {
   Widget _buildPageMode() {
     // 双页阅读是另一套「按跨页分页」的构建逻辑，与单页路径互不影响。
     if (_isDoublePageMode) return _buildDoublePageSpreadMode();
-    final instantTurn = _user.readerInstantPageTurn;
-    final totalChapters = _chainImageCount;
+    final instantTurn = _user.readerInstantPageTurn || _user.theme.einkMode;
+    final splitMode = _isSplitWidePageMode;
+    final splitLayout = splitMode ? _splitPageLayout() : null;
+    final totalChapters = splitLayout?.virtualCount ?? _chainImageCount;
     // 最后一话无下一话时，末尾追加一个空白页用于返回目录
     final hasEndBlank = _chain.last.next == null;
     final itemCount = totalChapters + (hasEndBlank ? 1 : 0);
     final pageView = NotificationListener<ScrollNotification>(
       onNotification: (n) {
         _recordFlingBrakeScroll(n);
+        if (splitMode) {
+          if (n is ScrollStartNotification) {
+            _spreadScrollInProgress = true;
+          } else if (n is ScrollEndNotification) {
+            _spreadScrollInProgress = false;
+            _flushPendingChainPrune();
+            _flushPendingSpreadReanchor();
+          }
+        }
         // 回翻意图才拼接上一话（竖向上拖 / 横向反向拖，均产生 overscroll < 0，
         // 符号只取决于滚动轴方向与 reverse 无关）。进入一话不预取，章节数据
         // 请求数与不预取时一致：翻回第一页由 onPageChanged 触发，在第一页
@@ -238,10 +299,22 @@ extension _ReaderPageMode on _ReaderPageState {
             }
             return;
           }
-          final (ci, li) = _resolveChainImage(index);
+          final int ci;
+          final int li;
+          final SplitHalf half;
+          if (splitLayout != null) {
+            final slice = splitLayout.sliceAt(index);
+            ci = slice.chapterIndex;
+            li = slice.imageIndex;
+            half = slice.half;
+          } else {
+            (ci, li) = _resolveChainImage(index);
+            half = SplitHalf.full;
+          }
           final chapterChanged = _syncActiveChapterFromGlobal(ci);
           _setState(() {
             _currentPage = li + 1;
+            _currentSplitHalf = half;
             // 跳页（滑块等）后当前页未放大，恢复翻页手势。
             _pageImageZoomed = false;
             if (!_isDraggingSlider) {
@@ -270,20 +343,40 @@ extension _ReaderPageMode on _ReaderPageState {
           if (hasEndBlank && i == totalChapters) {
             return const SizedBox.expand();
           }
-          final (ci, li) = _resolveChainImage(i);
+          final int ci;
+          final int li;
+          final SplitHalf half;
+          if (splitLayout != null) {
+            final slice = splitLayout.sliceAt(i);
+            ci = slice.chapterIndex;
+            li = slice.imageIndex;
+            half = slice.half;
+          } else {
+            (ci, li) = _resolveChainImage(i);
+            half = SplitHalf.full;
+          }
           final chapter = _chain[ci];
-          // 每章末页均显示底部操作（目录/评论/下一章），便于随时切换。
-          final isChapterLastPage = li == chapter.contents.length - 1;
+          // 每章末页均显示底部操作（目录/评论/下一章），便于随时切换；
+          // 若末页被切分为两半，仅在第二半页显示。
+          final isChapterLastPage =
+              li == chapter.contents.length - 1 &&
+              (splitLayout == null || half == splitLayout.lastHalfFor(ci, li));
           // 只有当前页允许保持放大状态；切走的页自动复位缩放，
           // 避免滑回时页面仍处于放大却无法平移的不一致状态。
           final zoomActive =
-              i == _chainChapterStart(_chainIndex) + (_currentPage - 1);
+              i ==
+              _pageControllerIndexFor(
+                _chainIndex,
+                _currentPage - 1,
+                half: _currentSplitHalf,
+              );
           final child = Center(
             child: _buildReaderImageGesture(
               chapter,
               li,
-              retryKey: i,
+              retryKey: _chainChapterStart(ci) + li,
               zoomActive: zoomActive,
+              splitHalf: half,
             ),
           );
           if (isChapterLastPage) {

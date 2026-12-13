@@ -237,6 +237,7 @@ class UserManager extends ChangeNotifier {
   bool get readerInstantPageTurn => reader.instantPageTurn;
   bool get readerDoublePage => reader.doublePage;
   bool get readerDoublePageCoverAlone => reader.doublePageCoverAlone;
+  bool get readerSplitWidePages => reader.splitWidePages;
   bool get readerPageRTL => reader.pageRTL;
   bool get readerPageVertical => reader.pageVertical;
   double get readerDimming => reader.dimming;

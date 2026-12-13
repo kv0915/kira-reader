@@ -38,6 +38,7 @@ import '../utils/app_platform.dart';
 import '../utils/bookmark_store.dart';
 import '../utils/chapter_summary_cache.dart';
 import '../utils/double_page_layout.dart';
+import '../utils/split_page_layout.dart';
 import '../utils/download_manager.dart';
 import '../utils/fling_brake_tap_guard.dart';
 import '../utils/image_load_stats.dart';
@@ -308,6 +309,8 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
 
   /// 翻页拖动/动画进行中收到的重排请求，挂起到静止后再执行。
   bool _spreadReanchorPending = false;
+  SplitHalf _currentSplitHalf = SplitHalf.full;
+  bool _splitReanchorPending = false;
 
   /// 正在异步解析真实尺寸的跨页图片（避免重复 resolve 与重复重建）。
   final Set<String> _spreadSizePending = {};
@@ -571,9 +574,16 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
       page = layout.spreadStart(spread).imageIndex + 1;
       _currentPage = page;
     }
+    if (!_isSplitWidePageMode) {
+      _currentSplitHalf = SplitHalf.full;
+    }
     if (_isPageMode) {
       final oldController = _pageController;
-      final initialIndex = _pageControllerIndexFor(_chainIndex, page - 1);
+      final initialIndex = _pageControllerIndexFor(
+        _chainIndex,
+        page - 1,
+        half: _currentSplitHalf,
+      );
       _pageController = PageController(initialPage: initialIndex);
       // PageView 的 key 带版本号：不递增就会复用旧的 ScrollPosition，
       // 新控制器的 initialPage 不会生效（切「首图单页」后画面与页码错位）。
@@ -644,18 +654,29 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    final einkMode = _user.theme.einkMode;
+    final surfaceColor = ReaderChrome.surfaceFor(einkMode);
+    final onSurfaceColor = ReaderChrome.onSurfaceFor(einkMode);
+    final onSurfaceMutedColor = ReaderChrome.onSurfaceMutedFor(einkMode);
 
     final content = AnnotatedRegion<SystemUiOverlayStyle>(
       value: _showToolbar
-          ? ReaderChrome.systemUiToolbar
-          : ReaderChrome.systemUiImmersive,
+          ? ReaderChrome.systemUiToolbarFor(einkMode)
+          : ReaderChrome.systemUiImmersiveFor(einkMode),
       child: Scaffold(
-        backgroundColor: ReaderChrome.surface,
+        backgroundColor: surfaceColor,
         body: Stack(
           key: _readingViewportKey,
           children: [
             if (_loading)
-              const Center(child: ExpressiveLoadingIndicator())
+              Center(
+                child: einkMode
+                    ? Text(
+                        AppLocalizations.of(context)!.loading,
+                        style: TextStyle(color: onSurfaceColor, fontSize: 15),
+                      )
+                    : const ExpressiveLoadingIndicator(),
+              )
             else if (_detail != null)
               _buildDesktopReadingSurface(
                 _isPageMode ? _buildPageMode() : _buildScrollMode(),
@@ -667,18 +688,18 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(
+                      Icon(
                         Icons.cloud_off,
                         size: 64,
-                        color: ReaderChrome.onSurfaceMuted,
+                        color: onSurfaceMutedColor,
                       ),
                       const SizedBox(height: AppSpacing.lg),
                       Text(
                         _loadError ??
                             AppLocalizations.of(context)!.loadingFailed,
                         textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          color: ReaderChrome.onSurface,
+                        style: TextStyle(
+                          color: onSurfaceColor,
                           fontSize: 16,
                           fontWeight: FontWeight.w500,
                         ),
@@ -686,8 +707,15 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
                       const SizedBox(height: AppSpacing.lg),
                       FilledButton.tonal(
                         style: FilledButton.styleFrom(
-                          foregroundColor: ReaderChrome.onSurface,
-                          backgroundColor: ReaderChrome.actionPrimaryFill,
+                          foregroundColor: onSurfaceColor,
+                          backgroundColor: einkMode
+                              ? ReaderChrome.einkSurface
+                              : ReaderChrome.actionPrimaryFill,
+                          side: einkMode
+                              ? const BorderSide(
+                                  color: ReaderChrome.einkOnSurface,
+                                )
+                              : null,
                         ),
                         onPressed: () => _loadChapter(),
                         child: Text(AppLocalizations.of(context)!.retryButton),
@@ -724,6 +752,7 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
               showToolbar: _showToolbar && !_editingTapRegions,
               chapterName: _detail?.name ?? widget.chapterName,
               slideOffset: _hiddenToolbarSlideOffset,
+              einkMode: einkMode,
               onBack: () => Navigator.pop(context),
               isBookmarked: _bookmarks.isBookmarked(_currentUuid, _currentPage),
               onToggleBookmark: _detail == null ? null : _toggleBookmark,
@@ -747,6 +776,7 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
                 showAutoScrollButton:
                     !_isPageMode && _user.readerAutoScrollEnabled,
                 slideOffset: _hiddenToolbarSlideOffset,
+                einkMode: einkMode,
                 colorScheme: cs,
                 onPageChanged: (page) {
                   if (_isPageMode) {
@@ -767,7 +797,10 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
                       _saveReadingHistory();
                       return;
                     }
-                    setState(() => _currentPage = page);
+                    setState(() {
+                      _currentPage = page;
+                      _currentSplitHalf = SplitHalf.full;
+                    });
                     // 翻页模式下控制器索引统一由 _pageControllerIndexFor 换算。
                     if (_pageController.hasClients) {
                       _pageController.jumpToPage(

@@ -381,6 +381,10 @@
   "appearanceDynamicColor": "動態顏色",
   "appearanceAmoledDark": "AMOLED 純黑模式",
   "appearanceReduceMotionTitle": "減少動畫",
+  "appearanceEinkModeTitle": "墨水屏模式",
+  "appearanceEinkModeDesc": "純白底黑字高對比介面、去除陰影與過渡動畫，閱讀器自動啟用瞬時翻頁",
+  "appearanceEinkHighContrastTitle": "墨水屏圖片高對比度濾鏡",
+  "appearanceEinkHighContrastDesc": "將漫畫頁面轉為高對比度灰階，壓深線條並提亮泛灰紙底",
   "appearanceRefreshRateRequested": "已請求重新整理率 {rate}",
   "@appearanceRefreshRateRequested": {
     "placeholders": {
@@ -1406,6 +1410,8 @@
   "readerInstantPageTurn": "無動畫翻頁",
   "readerDoublePage": "雙頁模式",
   "readerDoublePageCoverAlone": "首頁單獨顯示",
+  "readerSplitWidePages": "寬圖自動切分成兩頁",
+  "readerSplitWidePagesDesc": "單頁翻頁模式下將雙頁跨頁大圖按翻頁方向拆分為兩個單頁",
   "readerLongPressZoom": "長按縮放",
   "readerLongPressZoomDesc": "長按圖片放大，按住移動可查看細節，放開後恢復",
   "readerLongPressZoomPanSensitivity": "拖動靈敏度",

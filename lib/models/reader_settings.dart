@@ -61,6 +61,7 @@ class ReaderSettings extends PrefsStore implements ReaderStatusPrefs {
   static const _keyInstantPageTurn = 'reader_instant_page_turn';
   static const _keyDoublePage = 'reader_double_page';
   static const _keyDoublePageCoverAlone = 'reader_double_page_cover_alone';
+  static const _keySplitWidePages = 'reader_split_wide_pages';
   static const _keyLongPressZoomEnabled = 'reader_long_press_zoom_enabled';
   static const longPressZoomHoldDurationKey =
       'reader_long_press_zoom_hold_duration_ms';
@@ -156,6 +157,7 @@ class ReaderSettings extends PrefsStore implements ReaderStatusPrefs {
   bool _instantPageTurn = false;
   bool _doublePage = false;
   bool _doublePageCoverAlone = true;
+  bool _splitWidePages = false;
   bool _longPressZoomEnabled = true;
   int _longPressZoomHoldDurationMs = defaultLongPressZoomHoldDurationMs;
   double _longPressZoomPanSensitivity = 2.0;
@@ -232,6 +234,7 @@ class ReaderSettings extends PrefsStore implements ReaderStatusPrefs {
   bool get instantPageTurn => _instantPageTurn;
   bool get doublePage => _doublePage;
   bool get doublePageCoverAlone => _doublePageCoverAlone;
+  bool get splitWidePages => _splitWidePages;
   bool get longPressZoomEnabled => _longPressZoomEnabled;
   int get longPressZoomHoldDurationMs => _longPressZoomHoldDurationMs;
   double get longPressZoomPanSensitivity => _longPressZoomPanSensitivity;
@@ -340,6 +343,7 @@ class ReaderSettings extends PrefsStore implements ReaderStatusPrefs {
     _instantPageTurn = prefs.getBool(_keyInstantPageTurn) ?? false;
     _doublePage = prefs.getBool(_keyDoublePage) ?? false;
     _doublePageCoverAlone = prefs.getBool(_keyDoublePageCoverAlone) ?? true;
+    _splitWidePages = prefs.getBool(_keySplitWidePages) ?? false;
     _longPressZoomEnabled = prefs.getBool(_keyLongPressZoomEnabled) ?? true;
     final savedHoldDuration = prefs.get(longPressZoomHoldDurationKey);
     _longPressZoomHoldDurationMs = savedHoldDuration is int
@@ -540,6 +544,12 @@ class ReaderSettings extends PrefsStore implements ReaderStatusPrefs {
     if (_doublePageCoverAlone == value) return;
     _doublePageCoverAlone = value;
     await setBool(_keyDoublePageCoverAlone, value);
+  }
+
+  Future<void> setSplitWidePages(bool value) async {
+    if (_splitWidePages == value) return;
+    _splitWidePages = value;
+    await setBool(_keySplitWidePages, value);
   }
 
   Future<void> setLongPressZoomEnabled(bool value) async {

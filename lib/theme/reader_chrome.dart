@@ -16,6 +16,23 @@ class ReaderChrome {
   /// Primary text and icons on [surface].
   static const Color onSurface = Color(0xFFFFFFFF);
 
+  static const Color einkSurface = Color(0xFFFFFFFF);
+  static const Color einkOnSurface = Color(0xFF000000);
+
+  static Color surfaceFor(bool eink) => eink ? einkSurface : surface;
+  static Color onSurfaceFor(bool eink) => eink ? einkOnSurface : onSurface;
+  static Color onSurfaceMutedFor(bool eink) =>
+      eink ? einkOnSurface : onSurfaceMuted;
+  static Color trackInactiveFor(bool eink) =>
+      eink ? const Color(0x4D000000) : trackInactive;
+
+  static const ColorFilter einkHighContrastFilter = ColorFilter.matrix(<double>[
+    0.26575, 0.89400, 0.09025, 0, -24,
+    0.26575, 0.89400, 0.09025, 0, -24,
+    0.26575, 0.89400, 0.09025, 0, -24,
+    0,       0,       0,       1, 0,
+  ]);
+
   /// Secondary text (≈ white70).
   static const Color onSurfaceMuted = Color(0xB3FFFFFF);
 
@@ -62,6 +79,29 @@ class ReaderChrome {
     systemNavigationBarColor: Colors.transparent,
     systemNavigationBarIconBrightness: Brightness.light,
   );
+
+  static const SystemUiOverlayStyle einkSystemUiToolbar = SystemUiOverlayStyle(
+    statusBarColor: Colors.transparent,
+    statusBarIconBrightness: Brightness.dark,
+    statusBarBrightness: Brightness.light,
+    systemNavigationBarColor: einkSurface,
+    systemNavigationBarIconBrightness: Brightness.dark,
+  );
+
+  static const SystemUiOverlayStyle einkSystemUiImmersive =
+      SystemUiOverlayStyle(
+        statusBarColor: Colors.transparent,
+        statusBarIconBrightness: Brightness.dark,
+        statusBarBrightness: Brightness.light,
+        systemNavigationBarColor: Colors.transparent,
+        systemNavigationBarIconBrightness: Brightness.dark,
+      );
+
+  static SystemUiOverlayStyle systemUiToolbarFor(bool eink) =>
+      eink ? einkSystemUiToolbar : systemUiToolbar;
+
+  static SystemUiOverlayStyle systemUiImmersiveFor(bool eink) =>
+      eink ? einkSystemUiImmersive : systemUiImmersive;
 
   static ButtonStyle get outlinedActionStyle => OutlinedButton.styleFrom(
     foregroundColor: onSurface,

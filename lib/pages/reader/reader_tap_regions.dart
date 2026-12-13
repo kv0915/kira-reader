@@ -70,7 +70,9 @@ extension _ReaderTapRegions on _ReaderPageState {
         // 当前依赖的 offset 正值沿逻辑阅读顺序前进，reverse 列表不另取反。
         offset: forward ? distance : -distance,
         // scrollable_positioned_list 不接受零时长，1ms 在下一帧直接到位。
-        duration: _user.readerInstantPageTurn || prefersReducedMotion(context)
+        duration: _user.readerInstantPageTurn ||
+                _user.theme.einkMode ||
+                prefersReducedMotion(context)
             ? const Duration(milliseconds: 1)
             : const Duration(milliseconds: 250),
         curve: Curves.easeOutCubic,

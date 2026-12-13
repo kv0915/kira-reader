@@ -323,8 +323,13 @@ class _KiraAppState extends ConsumerState<KiraApp> with WidgetsBindingObserver {
 
   CardThemeData _cardTheme(ColorScheme cs) => CardThemeData(
     clipBehavior: Clip.hardEdge,
-    shape: RoundedRectangleBorder(borderRadius: AppRadius.lgR),
-    elevation: _user.theme.cardShadowElevation,
+    shape: RoundedRectangleBorder(
+      borderRadius: AppRadius.lgR,
+      side: _user.theme.einkMode
+          ? const BorderSide(color: Color(0xFF000000), width: 0.8)
+          : BorderSide.none,
+    ),
+    elevation: _user.theme.einkMode ? 0 : _user.theme.cardShadowElevation,
     surfaceTintColor: Colors.transparent,
     // 与全应用卡片色统一（SettingTileGroup 等同款）；显式指定颜色的卡片不受影响。
     color: cs.surfaceBright,
@@ -638,12 +643,47 @@ class _KiraAppState extends ConsumerState<KiraApp> with WidgetsBindingObserver {
       resolvedFont = desktopFont;
     }
 
+    final einkMode = _user.theme.einkMode;
+    if (einkMode) {
+      const white = Color(0xFFFFFFFF);
+      const black = Color(0xFF000000);
+      colorScheme = colorScheme.copyWith(
+        brightness: Brightness.light,
+        primary: black,
+        onPrimary: white,
+        primaryContainer: white,
+        onPrimaryContainer: black,
+        secondary: black,
+        onSecondary: white,
+        secondaryContainer: white,
+        onSecondaryContainer: black,
+        tertiary: black,
+        onTertiary: white,
+        surface: white,
+        surfaceDim: white,
+        surfaceBright: white,
+        surfaceContainerLowest: white,
+        surfaceContainerLow: white,
+        surfaceContainer: white,
+        surfaceContainerHigh: white,
+        surfaceContainerHighest: white,
+        onSurface: black,
+        onSurfaceVariant: black,
+        outline: black,
+        outlineVariant: black,
+        shadow: Colors.transparent,
+        scrim: Colors.transparent,
+      );
+    }
+
     // RikkaHub 式背景分层：亮色下页面背景用 surfaceContainer（比卡片的
     // surfaceBright 深 4 档色调），阴影关掉也靠纯色对比区分层级；暗色下
     // surface(T6) 与 surfaceBright(T24) 本就差 18 档，保持默认。
-    final pageColor = brightness == Brightness.light
-        ? colorScheme.surfaceContainer
-        : colorScheme.surface;
+    final pageColor = einkMode
+        ? const Color(0xFFFFFFFF)
+        : (brightness == Brightness.light
+              ? colorScheme.surfaceContainer
+              : colorScheme.surface);
 
     final controlSide = WidgetStateProperty.resolveWith<BorderSide>(
       (states) => BorderSide(
@@ -656,6 +696,22 @@ class _KiraAppState extends ConsumerState<KiraApp> with WidgetsBindingObserver {
       colorScheme: colorScheme,
       useMaterial3: true,
       scaffoldBackgroundColor: pageColor,
+      splashFactory: einkMode ? NoSplash.splashFactory : null,
+      highlightColor: einkMode ? Colors.transparent : null,
+      pageTransitionsTheme: einkMode
+          ? const PageTransitionsTheme(
+              builders: {
+                TargetPlatform.android: _EinkNoTransitionsBuilder(),
+                TargetPlatform.iOS: _EinkNoTransitionsBuilder(),
+                TargetPlatform.windows: _EinkNoTransitionsBuilder(),
+                TargetPlatform.linux: _EinkNoTransitionsBuilder(),
+                TargetPlatform.macOS: _EinkNoTransitionsBuilder(),
+              },
+            )
+          : null,
+      dividerTheme: einkMode
+          ? const DividerThemeData(color: Color(0xFF000000), thickness: 0.8)
+          : null,
       iconTheme: brightness == Brightness.dark
           ? IconThemeData(color: colorScheme.onSurface)
           : null,
@@ -714,9 +770,11 @@ class _KiraAppState extends ConsumerState<KiraApp> with WidgetsBindingObserver {
           mediaQuery.textScaler,
           fontSizeFactor,
         ),
-        // 应用内开关与系统「减少动画」取并集：任一侧开启都跳过动效。
+        // 应用内开关与系统「减少动画」/墨水屏模式取并集：任一侧开启都跳过动效。
         disableAnimations:
-            mediaQuery.disableAnimations || _user.theme.reduceMotion,
+            mediaQuery.disableAnimations ||
+            _user.theme.reduceMotion ||
+            _user.theme.einkMode,
       ),
       child: child ?? const SizedBox.shrink(),
     );
@@ -733,10 +791,23 @@ class _KiraAppState extends ConsumerState<KiraApp> with WidgetsBindingObserver {
       builder: _buildAppContent,
       theme: _buildTheme(Brightness.light, _dynamicPalettes),
       darkTheme: _buildTheme(Brightness.dark, _dynamicPalettes),
-      themeMode: _user.themeMode,
+      themeMode: _user.theme.einkMode ? ThemeMode.light : _user.themeMode,
       routerConfig: _router,
       scaffoldMessengerKey: _messengerKey,
       locale: _user.locale.isEmpty ? null : _parseLocale(_user.locale),
     );
   }
+}
+
+class _EinkNoTransitionsBuilder extends PageTransitionsBuilder {
+  const _EinkNoTransitionsBuilder();
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) => child;
 }

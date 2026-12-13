@@ -21,6 +21,9 @@ extension UserManagerReaderPart on UserManager {
   Future<void> setReaderDoublePageCoverAlone(bool enabled) =>
       reader.setDoublePageCoverAlone(enabled);
 
+  Future<void> setReaderSplitWidePages(bool enabled) =>
+      reader.setSplitWidePages(enabled);
+
   Future<void> setReaderPageRTL(bool rtl) => reader.setPageRTL(rtl);
 
   Future<void> setReaderPageVertical(bool vertical) =>

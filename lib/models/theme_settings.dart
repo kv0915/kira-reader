@@ -69,6 +69,8 @@ class ThemeSettings extends PrefsStore {
   static const _keyUseDynamicColor = 'use_dynamic_color';
   static const _keyAmoledDark = 'amoled_dark';
   static const _keyReduceMotion = 'reduce_motion';
+  static const _keyEinkMode = 'eink_mode';
+  static const _keyEinkHighContrast = 'eink_high_contrast';
 
   // ── Fields ─────────────────────────────────────────────────────────
 
@@ -95,6 +97,8 @@ class ThemeSettings extends PrefsStore {
   bool _useDynamicColor = false;
   bool _amoledDark = false;
   bool _reduceMotion = false;
+  bool _einkMode = false;
+  bool _einkHighContrast = true;
 
   // ── Getters ────────────────────────────────────────────────────────
 
@@ -146,6 +150,8 @@ class ThemeSettings extends PrefsStore {
   /// App-level "reduce motion" switch. It is OR-ed with the system setting so
   /// turning it on skips transitions even when the OS preference is off.
   bool get reduceMotion => _reduceMotion;
+  bool get einkMode => _einkMode;
+  bool get einkHighContrast => _einkHighContrast;
 
   AppThemeOption get themeOption {
     if (_themeColor == customThemeOptionId) {
@@ -246,6 +252,8 @@ class ThemeSettings extends PrefsStore {
     _useDynamicColor = prefs.getBool(_keyUseDynamicColor) ?? false;
     _amoledDark = prefs.getBool(_keyAmoledDark) ?? false;
     _reduceMotion = prefs.getBool(_keyReduceMotion) ?? false;
+    _einkMode = prefs.getBool(_keyEinkMode) ?? false;
+    _einkHighContrast = prefs.getBool(_keyEinkHighContrast) ?? true;
   }
 
   // ── Setters ────────────────────────────────────────────────────────
@@ -500,6 +508,18 @@ class ThemeSettings extends PrefsStore {
     if (_reduceMotion == enabled) return;
     _reduceMotion = enabled;
     await setBool(_keyReduceMotion, enabled);
+  }
+
+  Future<void> setEinkMode(bool enabled) async {
+    if (_einkMode == enabled) return;
+    _einkMode = enabled;
+    await setBool(_keyEinkMode, enabled);
+  }
+
+  Future<void> setEinkHighContrast(bool enabled) async {
+    if (_einkHighContrast == enabled) return;
+    _einkHighContrast = enabled;
+    await setBool(_keyEinkHighContrast, enabled);
   }
 
   // ── Normalizers ────────────────────────────────────────────────────

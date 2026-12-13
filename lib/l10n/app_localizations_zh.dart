@@ -712,6 +712,18 @@ class AppLocalizationsZh extends AppLocalizations {
   String get appearanceReduceMotionTitle => '减少动画';
 
   @override
+  String get appearanceEinkModeTitle => '墨水屏模式';
+
+  @override
+  String get appearanceEinkModeDesc => '纯白底黑字高对比界面、去除阴影与过渡动画，阅读器自动启用瞬时翻页';
+
+  @override
+  String get appearanceEinkHighContrastTitle => '墨水屏图片高对比度滤镜';
+
+  @override
+  String get appearanceEinkHighContrastDesc => '将漫画页面转为高对比度灰度，压深线条并提亮泛灰纸底';
+
+  @override
   String appearanceRefreshRateRequested(String rate) {
     return '已请求刷新率 $rate';
   }
@@ -2317,6 +2329,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get readerDoublePageCoverAlone => '首页单独显示';
+
+  @override
+  String get readerSplitWidePages => '宽图自动切分成两页';
+
+  @override
+  String get readerSplitWidePagesDesc => '单页翻页模式下将双页跨页大图按翻页方向拆分为两个单页';
 
   @override
   String get readerLongPressZoom => '长按缩放';
@@ -5365,6 +5383,18 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get appearanceReduceMotionTitle => '減少動畫';
 
   @override
+  String get appearanceEinkModeTitle => '墨水屏模式';
+
+  @override
+  String get appearanceEinkModeDesc => '純白底黑字高對比介面、去除陰影與過渡動畫，閱讀器自動啟用瞬時翻頁';
+
+  @override
+  String get appearanceEinkHighContrastTitle => '墨水屏圖片高對比度濾鏡';
+
+  @override
+  String get appearanceEinkHighContrastDesc => '將漫畫頁面轉為高對比度灰階，壓深線條並提亮泛灰紙底';
+
+  @override
   String appearanceRefreshRateRequested(String rate) {
     return '已請求重新整理率 $rate';
   }
@@ -6970,6 +7000,12 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get readerDoublePageCoverAlone => '首頁單獨顯示';
+
+  @override
+  String get readerSplitWidePages => '寬圖自動切分成兩頁';
+
+  @override
+  String get readerSplitWidePagesDesc => '單頁翻頁模式下將雙頁跨頁大圖按翻頁方向拆分為兩個單頁';
 
   @override
   String get readerLongPressZoom => '長按縮放';

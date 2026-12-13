@@ -24,12 +24,19 @@ extension _ReaderDesktopPageSizing on _ReaderPageState {
     );
   }
 
-  Rect _desktopSinglePageBounds(Size viewport, String source) {
+  Rect _desktopSinglePageBounds(
+    Size viewport,
+    String source, {
+    SplitHalf splitHalf = SplitHalf.full,
+  }) {
     final naturalSize = _imageNaturalSizes[source];
     if (naturalSize == null || naturalSize.isEmpty) {
       return Offset.zero & viewport;
     }
-    return _fitDesktopPageBounds(viewport, naturalSize);
+    final effectiveSize = splitHalf == SplitHalf.full
+        ? naturalSize
+        : Size(naturalSize.width / 2, naturalSize.height);
+    return _fitDesktopPageBounds(viewport, effectiveSize);
   }
 
   void _scheduleDesktopPageBoundsRebuild() {

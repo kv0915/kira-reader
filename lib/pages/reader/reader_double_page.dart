@@ -43,6 +43,70 @@ extension _ReaderDoublePage on _ReaderPageState {
     return _isPageMode && _user.readerDoublePage && !_isVerticalPageMode;
   }
 
+  /// 当前是否开启「单页模式宽图自动切分」。
+  bool get _isSplitWidePageMode {
+    return _isPageMode && !_isDoublePageMode && _user.readerSplitWidePages;
+  }
+
+  SplitPageLayout _splitPageLayout() {
+    final pageCounts = [for (final chapter in _chain) chapter.contents.length];
+    return SplitPageLayout.fromPageCounts(
+      pageCounts,
+      rtl: _user.readerScrollDirection == 1,
+      widePages: _wideSpreadAnchors(),
+    );
+  }
+
+  void _reanchorSplitPageController() {
+    if (!_isSplitWidePageMode || _chain.isEmpty || _chainIndex >= _chain.length) {
+      return;
+    }
+    if (_spreadScrollInProgress || _isDraggingSlider) {
+      _splitReanchorPending = true;
+      return;
+    }
+    final chapterPages = _chain[_chainIndex].contents.length;
+    if (chapterPages <= 0) return;
+    final page = _currentPage.clamp(1, chapterPages);
+    final layout = _splitPageLayout();
+    final target = layout.virtualIndexOf(
+      _chainIndex,
+      page - 1,
+      preferredHalf: _currentSplitHalf,
+    );
+    final slice = layout.sliceAt(target);
+    _splitReanchorPending = false;
+    final current = _pageController.hasClients ? _pageController.page : null;
+    if (current != null && current.round() == target) {
+      if (_currentSplitHalf != slice.half) {
+        _setState(() => _currentSplitHalf = slice.half);
+      }
+      return;
+    }
+    final oldController = _pageController;
+    _pageController = PageController(initialPage: target);
+    _setState(() {
+      _currentPage = slice.imageIndex + 1;
+      _currentSplitHalf = slice.half;
+      _pageImageZoomed = false;
+      _bumpScrollWidgetVersion();
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      oldController.dispose();
+    });
+  }
+
+  void _scheduleSplitPageRebuild() {
+    if (_spreadSizeRebuildScheduled) return;
+    _spreadSizeRebuildScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _spreadSizeRebuildScheduled = false;
+      if (!mounted) return;
+      if (!_isSplitWidePageMode || _chain.isEmpty) return;
+      _reanchorSplitPageController();
+    });
+  }
+
   /// 清除续读锚点：用户显式改变分组设置（如切换「首图单独成页」）后，
   /// 按新规则重新分组，不再受进场/刷新时的旧锚点锁死奇偶。
   void _clearDoublePageAnchor() {
@@ -168,6 +232,12 @@ extension _ReaderDoublePage on _ReaderPageState {
 
   /// 翻页手势/动画静止后，补做被推迟的跨页重排。
   void _flushPendingSpreadReanchor() {
+    if (_splitReanchorPending) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || !_splitReanchorPending) return;
+        _reanchorSplitPageController();
+      });
+    }
     if (!_spreadReanchorPending) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !_spreadReanchorPending) return;
@@ -180,12 +250,23 @@ extension _ReaderDoublePage on _ReaderPageState {
     return layout.spreadIndexOf(_chainIndex, _currentPage - 1);
   }
 
-  /// 翻页控制器索引：单页模式是全局页索引，双页模式是全局跨页序号。
-  /// 所有「重建 PageController 指向当前页」的调用点都走这里，
-  /// 切换双页设置后位置才不会跳。
-  int _pageControllerIndexFor(int chapterIndex, int imageIndex) {
+  /// 翻页控制器索引：单页模式是全局页索引（开启宽图切分时为虚拟页索引），
+  /// 双页模式是全局跨页序号。所有「重建 PageController 指向当前页」的
+  /// 调用点都走这里，切换设置后位置才不会跳。
+  int _pageControllerIndexFor(
+    int chapterIndex,
+    int imageIndex, {
+    SplitHalf? half,
+  }) {
     if (_isDoublePageMode) {
       return _doublePageLayout().spreadIndexOf(chapterIndex, imageIndex);
+    }
+    if (_isSplitWidePageMode) {
+      return _splitPageLayout().virtualIndexOf(
+        chapterIndex,
+        imageIndex,
+        preferredHalf: half,
+      );
     }
     return _chainChapterStart(chapterIndex) + imageIndex;
   }
@@ -284,7 +365,7 @@ extension _ReaderDoublePage on _ReaderPageState {
   }
 
   Widget _buildDoublePageSpreadMode() {
-    final instantTurn = _user.readerInstantPageTurn;
+    final instantTurn = _user.readerInstantPageTurn || _user.theme.einkMode;
     final layout = _doublePageLayout();
     final totalSpreads = layout.spreadCount;
     // 最后一话无下一话时，末尾追加一个空白跨页用于返回目录。

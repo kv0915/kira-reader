@@ -5,6 +5,7 @@ class _ReaderTopBar extends StatelessWidget {
   final bool showToolbar;
   final String chapterName;
   final double slideOffset;
+  final bool einkMode;
   final VoidCallback onBack;
   final bool isBookmarked;
   final VoidCallback? onToggleBookmark;
@@ -16,6 +17,7 @@ class _ReaderTopBar extends StatelessWidget {
     required this.showToolbar,
     required this.chapterName,
     required this.slideOffset,
+    this.einkMode = false,
     required this.onBack,
     this.isBookmarked = false,
     this.onToggleBookmark,
@@ -40,7 +42,17 @@ class _ReaderTopBar extends StatelessWidget {
           curve: adaptiveCurve(context, Curves.easeOutCubic),
           offset: Offset(0, showToolbar ? 0 : -slideOffset),
           child: Container(
-            color: ReaderChrome.surface,
+            decoration: BoxDecoration(
+              color: ReaderChrome.surfaceFor(einkMode),
+              border: einkMode
+                  ? const Border(
+                      bottom: BorderSide(
+                        color: ReaderChrome.einkOnSurface,
+                        width: 1,
+                      ),
+                    )
+                  : null,
+            ),
             child: SafeArea(
               bottom: false,
               child: Padding(
@@ -48,9 +60,9 @@ class _ReaderTopBar extends StatelessWidget {
                 child: Row(
                   children: [
                     IconButton(
-                      icon: const Icon(
+                      icon: Icon(
                         Icons.arrow_back,
-                        color: ReaderChrome.onSurface,
+                        color: ReaderChrome.onSurfaceFor(einkMode),
                       ),
                       tooltip: MaterialLocalizations.of(
                         context,
@@ -60,8 +72,8 @@ class _ReaderTopBar extends StatelessWidget {
                     Expanded(
                       child: Text(
                         chapterName,
-                        style: const TextStyle(
-                          color: ReaderChrome.onSurface,
+                        style: TextStyle(
+                          color: ReaderChrome.onSurfaceFor(einkMode),
                           fontSize: 16,
                           fontWeight: FontWeight.w500,
                         ),
@@ -70,9 +82,9 @@ class _ReaderTopBar extends StatelessWidget {
                     ),
                     if (onEditTapRegions != null)
                       IconButton(
-                        icon: const Icon(
+                        icon: Icon(
                           Icons.touch_app_outlined,
-                          color: ReaderChrome.onSurface,
+                          color: ReaderChrome.onSurfaceFor(einkMode),
                         ),
                         tooltip: AppLocalizations.of(
                           context,
@@ -82,17 +94,17 @@ class _ReaderTopBar extends StatelessWidget {
                     if (onRefresh != null)
                       IconButton(
                         icon: isRefreshing
-                            ? const SizedBox(
+                            ? SizedBox(
                                 width: 18,
                                 height: 18,
                                 child: CircularProgressIndicator(
                                   strokeWidth: 2,
-                                  color: ReaderChrome.onSurface,
+                                  color: ReaderChrome.onSurfaceFor(einkMode),
                                 ),
                               )
-                            : const Icon(
+                            : Icon(
                                 Icons.refresh,
-                                color: ReaderChrome.onSurface,
+                                color: ReaderChrome.onSurfaceFor(einkMode),
                               ),
                         tooltip: AppLocalizations.of(context)!.readerRefresh,
                         onPressed: isRefreshing ? null : onRefresh,
@@ -102,8 +114,10 @@ class _ReaderTopBar extends StatelessWidget {
                         icon: Icon(
                           isBookmarked ? Icons.bookmark : Icons.bookmark_border,
                           color: isBookmarked
-                              ? Colors.amberAccent
-                              : ReaderChrome.onSurface,
+                              ? (einkMode
+                                    ? ReaderChrome.einkOnSurface
+                                    : Colors.amberAccent)
+                              : ReaderChrome.onSurfaceFor(einkMode),
                         ),
                         tooltip: isBookmarked
                             ? AppLocalizations.of(context)!.bookmarkRemove

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../models/novel_reader_settings.dart';
+import '../models/theme_settings.dart';
 import 'reader_chrome.dart';
 
 /// 阅读纸张只根据系统亮暗选择方案，不受 App 的强制主题影响。
@@ -28,10 +29,18 @@ class NovelReaderPalette {
   static NovelReaderPalette resolve(
     NovelReaderSettings settings,
     Brightness systemBrightness,
-  ) => forThemeId(
-    settings,
-    settings.themeIdFor(dark: systemBrightness == Brightness.dark),
-  );
+  ) {
+    if (ThemeSettings().einkMode) {
+      return const NovelReaderPalette(
+        ReaderChrome.einkSurface,
+        ReaderChrome.einkOnSurface,
+      );
+    }
+    return forThemeId(
+      settings,
+      settings.themeIdFor(dark: systemBrightness == Brightness.dark),
+    );
+  }
 
   static NovelReaderPalette forThemeId(
     NovelReaderSettings settings,

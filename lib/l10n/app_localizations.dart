@@ -1393,6 +1393,30 @@ abstract class AppLocalizations {
   /// **'减少动画'**
   String get appearanceReduceMotionTitle;
 
+  /// No description provided for @appearanceEinkModeTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'墨水屏模式'**
+  String get appearanceEinkModeTitle;
+
+  /// No description provided for @appearanceEinkModeDesc.
+  ///
+  /// In zh, this message translates to:
+  /// **'纯白底黑字高对比界面、去除阴影与过渡动画，阅读器自动启用瞬时翻页'**
+  String get appearanceEinkModeDesc;
+
+  /// No description provided for @appearanceEinkHighContrastTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'墨水屏图片高对比度滤镜'**
+  String get appearanceEinkHighContrastTitle;
+
+  /// No description provided for @appearanceEinkHighContrastDesc.
+  ///
+  /// In zh, this message translates to:
+  /// **'将漫画页面转为高对比度灰度，压深线条并提亮泛灰纸底'**
+  String get appearanceEinkHighContrastDesc;
+
   /// No description provided for @appearanceRefreshRateRequested.
   ///
   /// In zh, this message translates to:
@@ -4265,6 +4289,18 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'首页单独显示'**
   String get readerDoublePageCoverAlone;
+
+  /// No description provided for @readerSplitWidePages.
+  ///
+  /// In zh, this message translates to:
+  /// **'宽图自动切分成两页'**
+  String get readerSplitWidePages;
+
+  /// No description provided for @readerSplitWidePagesDesc.
+  ///
+  /// In zh, this message translates to:
+  /// **'单页翻页模式下将双页跨页大图按翻页方向拆分为两个单页'**
+  String get readerSplitWidePagesDesc;
 
   /// No description provided for @readerLongPressZoom.
   ///

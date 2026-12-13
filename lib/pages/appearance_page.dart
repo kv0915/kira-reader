@@ -655,6 +655,28 @@ class _AppearancePageState extends State<AppearancePage>
           value: _user.theme.reduceMotion,
           onChanged: (value) => unawaited(_user.theme.setReduceMotion(value)),
         ),
+        SwitchListTile(
+          secondary: Icon(
+            Icons.tablet_android_outlined,
+            color: cs.onSurfaceVariant,
+          ),
+          title: Text(l10n.appearanceEinkModeTitle),
+          subtitle: Text(l10n.appearanceEinkModeDesc),
+          value: _user.theme.einkMode,
+          onChanged: (value) => unawaited(_user.theme.setEinkMode(value)),
+        ),
+        if (_user.theme.einkMode)
+          SwitchListTile(
+            secondary: Icon(
+              Icons.contrast_outlined,
+              color: cs.onSurfaceVariant,
+            ),
+            title: Text(l10n.appearanceEinkHighContrastTitle),
+            subtitle: Text(l10n.appearanceEinkHighContrastDesc),
+            value: _user.theme.einkHighContrast,
+            onChanged: (value) =>
+                unawaited(_user.theme.setEinkHighContrast(value)),
+          ),
       ],
     );
 

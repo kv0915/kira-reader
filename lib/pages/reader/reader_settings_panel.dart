@@ -470,6 +470,18 @@ class _ReaderSettingsPanelState extends State<_ReaderSettingsPanel> {
                             widget.onChanged();
                           },
                         ),
+                      if (!_user.readerDoublePage)
+                        SwitchListTile(
+                          contentPadding: EdgeInsets.zero,
+                          title: Text(l10n.readerSplitWidePages),
+                          subtitle: Text(l10n.readerSplitWidePagesDesc),
+                          value: _user.readerSplitWidePages,
+                          onChanged: (v) {
+                            _user.setReaderSplitWidePages(v);
+                            setState(() {});
+                            widget.onChanged();
+                          },
+                        ),
                     ],
                   ],
                 ),
@@ -610,6 +622,29 @@ class _ReaderSettingsPanelState extends State<_ReaderSettingsPanel> {
                           widget.onChanged();
                         },
                       ),
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(l10n.appearanceEinkModeTitle),
+                        subtitle: Text(l10n.appearanceEinkModeDesc),
+                        value: _user.theme.einkMode,
+                        onChanged: (v) {
+                          unawaited(_user.theme.setEinkMode(v));
+                          setState(() {});
+                          widget.onChanged();
+                        },
+                      ),
+                      if (_user.theme.einkMode)
+                        SwitchListTile(
+                          contentPadding: EdgeInsets.zero,
+                          title: Text(l10n.appearanceEinkHighContrastTitle),
+                          subtitle: Text(l10n.appearanceEinkHighContrastDesc),
+                          value: _user.theme.einkHighContrast,
+                          onChanged: (v) {
+                            unawaited(_user.theme.setEinkHighContrast(v));
+                            setState(() {});
+                            widget.onChanged();
+                          },
+                        ),
                     ],
                   ),
                 ),
